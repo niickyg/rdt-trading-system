@@ -1,0 +1,56 @@
+                                        AGGREGATE RESULTS (All Windows Combined)                                        
+========================================================================================================================
+
+  Metric                              A) Baseline      B) Old Filter      C) RDT Filter      B-A Delta      C-A Delta
+  --------------------------------------------------------------------------------------------------------------------
+  Total Return ($) [NET]       $      1,386.46 $      1,042.52 $      2,039.66 $   -343.94 $   +653.20
+  Total Return (%) [NET]                 5.55%           4.17%           8.16%      -1.38%      +2.61%
+  Txn Costs Paid ($)           $        486.16 $        793.28 $        561.01 $   +307.12 $    +74.85
+  Total Trades                             222             413             265        +191         +43
+  Win Rate                              50.00%          46.73%          50.19%      -3.27%      +0.19%
+  Profit Factor                           1.22            1.10            1.28       -0.12       +0.07
+  Max Drawdown ($)             $        801.61 $      1,100.71 $        741.65 $   +299.11 $    -59.96
+  Worst Day Loss ($)           $       -407.08 $       -379.02 $       -296.06 $    +28.06 $   +111.02
+
+  B) Old Filters: 14020 signals → 13607 filtered (97.1%)
+  C) RDT Filters: 14673 signals → 14408 filtered (98.2%)
+
+------------------------------------------------------------------------------------------------------------------------
+                                              ANNUALIZED RETURN ESTIMATES                                               
+------------------------------------------------------------------------------------------------------------------------
+
+  A) Baseline               2.7% annualized  (from 510 trading days)
+  B) Old Filters            2.1% annualized  (from 510 trading days)
+  C) RDT Filters            4.0% annualized  (from 510 trading days)
+
+------------------------------------------------------------------------------------------------------------------------
+                               BENCHMARK: SPY BUY-AND-HOLD (the 'do nothing' alternative)                               
+------------------------------------------------------------------------------------------------------------------------
+
+  Prices: yfinance auto_adjust=True (dividends reinvested) => SPY TOTAL return.
+  Net of one round-trip of the same honest txn costs the strategy pays.
+
+  Benchmark framing                                          Return ($)     Return (%)
+  --------------------------------------------------------------------------------------------------------------------
+  SPY B&H, per-window ($25k each, summed) [apples-to-apples] $      8,835.84         35.34%
+  SPY B&H, single $25k held 2024-08-05 to 2026-08-17   $     13,187.47         52.75%
+
+  Best strategy NET aggregate: C) RDT Filters = $2,039.66 (8.16%)
+  SPY B&H (apples-to-apples):  $8,835.84 (35.34%)
+  >>> Strategy minus SPY B&H:  $-6,796.18  (SPY BUY-AND-HOLD WINS)
+
+========================================================================================================================
+                                                        VERDICT                                                         
+========================================================================================================================
+
+  Highest Total Return: C) RDT Filters ($2,039.66)
+  vs SPY buy-and-hold:  LOSES by $6,796.18 (-27.18 pts) — the mission benchmark is NOT cleared.
+
+  Risk-Adjusted (Return/MaxDD): A=1.73, B=0.95, C=2.75
+  Best Risk-Adjusted: C) RDT Filters
+
+  RDT filters (C) vs Old filters (B): $+997.14 (+95.6%)
+  RDT filters (C) vs Baseline (A):    $+653.20
+
+========================================================================================================================
+
