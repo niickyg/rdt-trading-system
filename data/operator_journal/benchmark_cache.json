@@ -1,0 +1,14 @@
+{
+  "SPY_2024-02-01_2025-11-30": {
+    "annualized_pct": 21.54,
+    "end": "2025-11-28",
+    "fetched_at": "2026-12-03T12:55:27.017762Z",
+    "first": 473.7,
+    "last": 676.1,
+    "source": "yahoo_adjclose",
+    "start": "2024-02-01",
+    "symbol": "SPY",
+    "total_return_pct": 42.73,
+    "trading_days": 459
+  }
+}
