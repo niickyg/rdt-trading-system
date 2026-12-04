@@ -1,0 +1,86 @@
+{
+  "span": {
+    "start": "2025-03-31",
+    "end": "2026-12-03",
+    "years": 1.68
+  },
+  "spy_buy_hold": {
+    "start_px": 550.26,
+    "end_px": 739.18,
+    "total_return_pct": 34.33,
+    "total_return_$_on_25k": 8583.06,
+    "cagr_pct": 19.26
+  },
+  "baseline_A": {
+    "label": "A) Baseline (no filters)",
+    "total_trades": 179,
+    "win_rate_pct": 53.1,
+    "profit_factor": 1.383,
+    "gross_return_$": 1989.58,
+    "gross_return_pct": 7.96,
+    "max_drawdown_$": 982.68,
+    "sharpe": 0.13,
+    "cost_tiers": {
+      "zero (repo assumption)": {
+        "total_cost_$": 358.0,
+        "net_return_$": 1631.58,
+        "net_return_pct": 6.53,
+        "cost_per_trade_$": 2.0
+      },
+      "low": {
+        "total_cost_$": 582.06,
+        "net_return_$": 1407.52,
+        "net_return_pct": 5.63,
+        "cost_per_trade_$": 3.25
+      },
+      "realistic (IBKR+spread)": {
+        "total_cost_$": 731.43,
+        "net_return_$": 1258.14,
+        "net_return_pct": 5.03,
+        "cost_per_trade_$": 4.09
+      },
+      "stress (momentum gaps)": {
+        "total_cost_$": 1104.87,
+        "net_return_$": 884.71,
+        "net_return_pct": 3.54,
+        "cost_per_trade_$": 6.17
+      }
+    }
+  },
+  "rdt_C": {
+    "label": "C) RDT Filters",
+    "total_trades": 252,
+    "win_rate_pct": 54.8,
+    "profit_factor": 1.416,
+    "gross_return_$": 2823.19,
+    "gross_return_pct": 11.29,
+    "max_drawdown_$": 948.21,
+    "sharpe": 0.14,
+    "cost_tiers": {
+      "zero (repo assumption)": {
+        "total_cost_$": 504.0,
+        "net_return_$": 2319.19,
+        "net_return_pct": 9.28,
+        "cost_per_trade_$": 2.0
+      },
+      "low": {
+        "total_cost_$": 812.27,
+        "net_return_$": 2010.92,
+        "net_return_pct": 8.04,
+        "cost_per_trade_$": 3.22
+      },
+      "realistic (IBKR+spread)": {
+        "total_cost_$": 1017.78,
+        "net_return_$": 1805.4,
+        "net_return_pct": 7.22,
+        "cost_per_trade_$": 4.04
+      },
+      "stress (momentum gaps)": {
+        "total_cost_$": 1531.57,
+        "net_return_$": 1291.62,
+        "net_return_pct": 5.17,
+        "cost_per_trade_$": 6.08
+      }
+    }
+  }
+}
