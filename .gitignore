@@ -17,6 +17,9 @@ data/trades/
 data/historical/
 *.csv
 
+# Backtest market-data cache (regenerable via yfinance; date-stamped parquet)
+data/backtest_cache/
+
 # Database
 *.db
 *.sqlite
