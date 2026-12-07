@@ -84,6 +84,7 @@ class EnhancedBacktestResult:
     scale_2_exits: int = 0
     avg_mfe: float = 0  # Average max favorable excursion
     avg_mae: float = 0  # Average max adverse excursion
+    total_costs: float = 0  # Total commissions + slippage deducted (honest-cost accounting)
 
     trades: List[EnhancedTrade] = field(default_factory=list)
     equity_curve: List[Dict] = field(default_factory=list)
@@ -112,7 +113,8 @@ class EnhancedBacktestResult:
             "trades_trailing_stopped": self.trades_trailing_stopped,
             "breakeven_activations": self.breakeven_activations,
             "avg_mfe": self.avg_mfe,
-            "avg_mae": self.avg_mae
+            "avg_mae": self.avg_mae,
+            "total_costs": self.total_costs
         }
 
 
@@ -157,6 +159,13 @@ class EnhancedBacktestEngine:
         use_time_stop: bool = True,
         max_holding_days: int = 10,  # Close if not profitable after X days
         stale_trade_days: int = 5,  # Close if price hasn't moved after X days
+
+        # Transaction cost parameters (honest-cost accounting)
+        # Applied per fill (entry, each scale-out, and final close) so that
+        # reported P&L and capital are NET of trading friction, per the
+        # operator mandate: profitability must be measured net of honest costs.
+        commission_per_trade: float = 1.0,  # Flat $ commission charged per fill/leg
+        slippage_bps: float = 5.0,          # Adverse slippage per fill, in basis points of notional
     ):
         self.initial_capital = initial_capital
         self.risk_limits = risk_limits or RiskLimits()
@@ -186,6 +195,11 @@ class EnhancedBacktestEngine:
         self.use_time_stop = use_time_stop
         self.max_holding_days = max_holding_days
         self.stale_trade_days = stale_trade_days
+
+        # Transaction costs
+        self.commission_per_trade = commission_per_trade
+        self.slippage_bps = slippage_bps
+        self.total_costs = 0.0
 
         self.rrs_calculator = RRSCalculator()
         self.position_sizer = PositionSizer(self.risk_limits)
@@ -219,6 +233,7 @@ class EnhancedBacktestEngine:
         self.breakeven_activations = 0
         self.scale_1_exits = 0
         self.scale_2_exits = 0
+        self.total_costs = 0.0
 
         # Get date range
         all_dates = list(spy_data.index.date)
@@ -424,12 +439,16 @@ class EnhancedBacktestEngine:
         else:
             pnl = (position.entry_price - exit_price) * shares_to_sell
 
-        # Return capital
-        self.capital += (position.entry_price * shares_to_sell) + pnl
-        position.remaining_shares -= shares_to_sell
-        position.pnl += pnl
+        # Apply exit transaction cost on the scaled-out shares
+        exit_cost = self._transaction_cost(exit_price, shares_to_sell)
+        self.total_costs += exit_cost
 
-        logger.debug(f"{position.symbol}: Scaled out {shares_to_sell} shares at ${exit_price:.2f} ({reason}), P&L: ${pnl:.2f}")
+        # Return capital (net of exit cost)
+        self.capital += (position.entry_price * shares_to_sell) + pnl - exit_cost
+        position.remaining_shares -= shares_to_sell
+        position.pnl += pnl - exit_cost
+
+        logger.debug(f"{position.symbol}: Scaled out {shares_to_sell} shares at ${exit_price:.2f} ({reason}), P&L: ${pnl:.2f}, cost: ${exit_cost:.2f}")
 
     def _scan_for_signals(
         self,
@@ -501,6 +520,20 @@ class EnhancedBacktestEngine:
                 logger.debug(f"Error scanning {symbol}: {e}")
                 continue
 
+    def _transaction_cost(self, price: float, shares: float) -> float:
+        """
+        Honest-cost estimate for a single fill (entry, scale-out, or close).
+
+        Cost = flat commission + slippage modeled as a fraction of notional.
+        Slippage-on-notional is a standard, direction-agnostic proxy for the
+        adverse fill a market participant receives versus the quoted price.
+        """
+        if shares <= 0 or price <= 0:
+            return 0.0
+        notional = price * abs(shares)
+        slippage = notional * (self.slippage_bps / 10000.0)
+        return self.commission_per_trade + slippage
+
     def _enter_position(
         self,
         symbol: str,
@@ -541,10 +574,15 @@ class EnhancedBacktestEngine:
             atr_at_entry=atr
         )
 
-        self.positions[symbol] = trade
-        self.capital -= required
+        # Apply entry transaction cost (commission + slippage) to capital and trade P&L
+        entry_cost = self._transaction_cost(entry_price, sizing.shares)
+        trade.pnl -= entry_cost
+        self.total_costs += entry_cost
 
-        logger.debug(f"Entered {direction} {symbol} @ ${entry_price:.2f}, Stop: ${sizing.stop_price:.2f}, Target: ${sizing.target_price:.2f}")
+        self.positions[symbol] = trade
+        self.capital -= (required + entry_cost)
+
+        logger.debug(f"Entered {direction} {symbol} @ ${entry_price:.2f}, Stop: ${sizing.stop_price:.2f}, Target: ${sizing.target_price:.2f}, cost: ${entry_cost:.2f}")
 
     def _close_position(
         self,
@@ -568,7 +606,11 @@ class EnhancedBacktestEngine:
         else:
             remaining_pnl = (trade.entry_price - exit_price) * trade.remaining_shares
 
-        trade.pnl += remaining_pnl
+        # Apply exit transaction cost on the remaining shares being closed
+        exit_cost = self._transaction_cost(exit_price, trade.remaining_shares)
+        self.total_costs += exit_cost
+
+        trade.pnl += remaining_pnl - exit_cost
         trade.pnl_percent = (trade.pnl / (trade.entry_price * trade.shares)) * 100
 
         if isinstance(trade.entry_date, datetime):
@@ -576,8 +618,8 @@ class EnhancedBacktestEngine:
         else:
             trade.holding_days = (exit_date - trade.entry_date).days
 
-        # Return capital
-        self.capital += (trade.entry_price * trade.remaining_shares) + remaining_pnl
+        # Return capital (net of exit cost)
+        self.capital += (trade.entry_price * trade.remaining_shares) + remaining_pnl - exit_cost
 
         self.trades.append(trade)
         del self.positions[symbol]
@@ -618,6 +660,7 @@ class EnhancedBacktestEngine:
                 max_drawdown_pct=0,
                 sharpe_ratio=0,
                 avg_holding_days=0,
+                total_costs=self.total_costs,
                 trades=self.trades,
                 equity_curve=self.equity_curve
             )
@@ -683,6 +726,7 @@ class EnhancedBacktestEngine:
             scale_2_exits=self.scale_2_exits,
             avg_mfe=avg_mfe,
             avg_mae=avg_mae,
+            total_costs=self.total_costs,
             trades=self.trades,
             equity_curve=self.equity_curve
         )

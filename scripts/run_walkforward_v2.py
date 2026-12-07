@@ -839,10 +839,32 @@ def get_largest_daily_loss(result: EnhancedBacktestResult) -> float:
     return worst
 
 
+def spy_window_return(spy_data: pd.DataFrame, start_date: date, end_date: date, capital: float) -> Tuple[float, float]:
+    """
+    SPY buy-and-hold over one window: deploy `capital` at the first close in the
+    window and mark to the last close. Returns (dollar_return, pct_return).
+
+    This is the mission benchmark: the strategy must beat simply holding SPY.
+    Computed per-window and summed so it is apples-to-apples with how the
+    strategy aggregate sums independent per-window returns (each starting fresh).
+    """
+    close_col = 'Close' if 'Close' in spy_data.columns else 'close'
+    s = spy_data[(spy_data.index.date >= start_date) & (spy_data.index.date <= end_date)][close_col].dropna()
+    if len(s) < 2:
+        return 0.0, 0.0
+    start_px = float(s.iloc[0])
+    end_px = float(s.iloc[-1])
+    if start_px <= 0:
+        return 0.0, 0.0
+    frac = (end_px / start_px) - 1.0
+    return capital * frac, frac * 100.0
+
+
 def print_results(
     baseline_results: List[WindowResult],
     old_filtered_results: List[WindowResult],
     rdt_filtered_results: List[WindowResult],
+    spy_data: Optional[pd.DataFrame] = None,
 ):
     w = 120
 
@@ -928,6 +950,7 @@ def print_results(
         max_dd = max((r.result.max_drawdown for r in results), default=0)
         worst_day = min((get_largest_daily_loss(r.result) for r in results), default=0)
         trading_days = sum(len(r.result.equity_curve) for r in results)
+        total_costs = sum(getattr(r.result, "total_costs", 0.0) for r in results)
         return {
             "total_return": total_ret,
             "total_return_pct": total_ret / INITIAL_CAPITAL * 100,
@@ -937,6 +960,7 @@ def print_results(
             "max_drawdown": max_dd,
             "worst_day": worst_day,
             "trading_days": trading_days,
+            "total_costs": total_costs,
         }
 
     ba = agg(baseline_results)
@@ -966,7 +990,32 @@ def print_results(
     print(agg_row("Profit Factor", ba["profit_factor"], oa["profit_factor"], ra["profit_factor"], "float"))
     print(agg_row("Max Drawdown ($)", ba["max_drawdown"], oa["max_drawdown"], ra["max_drawdown"], "dollar"))
     print(agg_row("Worst Day Loss ($)", ba["worst_day"], oa["worst_day"], ra["worst_day"], "dollar"))
+    print(agg_row("Txn Costs Paid ($)", ba["total_costs"], oa["total_costs"], ra["total_costs"], "dollar"))
     print()
+
+    # ------------------------------------------------------------------
+    # SPY buy-and-hold benchmark (the mission bar: beat passive SPY).
+    # Summed per-window on fresh capital, matching the strategy aggregate.
+    # ------------------------------------------------------------------
+    spy_total = 0.0
+    if spy_data is not None:
+        windows = [(r.start_date, r.end_date) for r in baseline_results]
+        print("-" * w)
+        print("SPY BUY-AND-HOLD BENCHMARK (per-window, summed)".center(w))
+        print("-" * w)
+        for (s_date, e_date) in windows:
+            spy_dollars, spy_pct = spy_window_return(spy_data, s_date, e_date, INITIAL_CAPITAL)
+            spy_total += spy_dollars
+            print(f"  {str(s_date)} to {str(e_date)}:  SPY B&H {spy_pct:>+7.2f}%  (${spy_dollars:>+10,.2f} on ${INITIAL_CAPITAL:,.0f})")
+        spy_total_pct = spy_total / INITIAL_CAPITAL * 100
+        print("  " + "-" * (w - 4))
+        print(f"  {'SPY B&H TOTAL (summed windows)':<32} {spy_total_pct:>+7.2f}%  (${spy_total:>+12,.2f})")
+        print()
+        print(f"  Strategy vs SPY benchmark:")
+        print(f"    A) Baseline     net ${ba['total_return']:>+12,.2f}  vs SPY ${spy_total:>+12,.2f}  -> {'BEATS' if ba['total_return'] > spy_total else 'LOSES TO'} SPY")
+        print(f"    B) Old Filters  net ${oa['total_return']:>+12,.2f}  vs SPY ${spy_total:>+12,.2f}  -> {'BEATS' if oa['total_return'] > spy_total else 'LOSES TO'} SPY")
+        print(f"    C) RDT Filters  net ${ra['total_return']:>+12,.2f}  vs SPY ${spy_total:>+12,.2f}  -> {'BEATS' if ra['total_return'] > spy_total else 'LOSES TO'} SPY")
+        print()
 
     # Signal filtering summary
     total_signals_old = sum(r.signals_generated for r in old_filtered_results)
@@ -1011,6 +1060,10 @@ def print_results(
         best_return = ra["total_return"]
 
     print(f"  Highest Total Return: {best_label} (${best_return:,.2f})")
+    if spy_data is not None:
+        verdict = "BEATS" if best_return > spy_total else "LOSES TO"
+        print(f"  Best strategy {verdict} SPY buy-and-hold (SPY: ${spy_total:,.2f}). "
+              f"Mission bar = beat SPY net of honest costs.")
     print()
 
     # Risk-adjusted (return / max drawdown)
@@ -1112,7 +1165,7 @@ def main():
         old_filtered_results.append(ol)
         rdt_filtered_results.append(rd)
 
-    print_results(baseline_results, old_filtered_results, rdt_filtered_results)
+    print_results(baseline_results, old_filtered_results, rdt_filtered_results, spy_data=spy_data)
 
 
 if __name__ == "__main__":
